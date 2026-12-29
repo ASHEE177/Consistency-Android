@@ -4,7 +4,7 @@ name: Build Consistency APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, consistency-v2]
 
 jobs:
   build:
