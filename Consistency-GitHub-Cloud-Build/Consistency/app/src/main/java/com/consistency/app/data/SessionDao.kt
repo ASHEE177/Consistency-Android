@@ -42,7 +42,7 @@ interface SessionDao {
     @Update
     suspend fun updateSession(session: HabitSession)
 
-    @Query("UPDATE habit_sessions SET status = 'FAILED' WHERE status = 'PENDING' AND dateKey < :today")
+    @Query("UPDATE habit_sessions SET status = 'FAILED' WHERE status IN ('PENDING', 'IN_PROGRESS') AND dateKey < :today")
     suspend fun failPastPending(today: String)
 
     @Query("SELECT * FROM habit_plans WHERE paused = 0")
