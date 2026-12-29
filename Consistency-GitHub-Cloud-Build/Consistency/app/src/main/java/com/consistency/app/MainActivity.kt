@@ -212,8 +212,9 @@ private fun HabitsScreen(plans: List<HabitPlan>, modifier: Modifier, onDelete: (
 private fun GrowthScreen(
     plans: List<HabitPlan>, today: List<HabitSession>, week: List<HabitSession>, month: List<HabitSession>, modifier: Modifier
 ) {
-    var period by remember { mutableStateOf("Week") }
-    val data = if (period == "Month") month else week
+    var period by remember { mutableStateOf("Day") }
+    val data = when (period) { "Day" -> today; "Month" -> month; else -> week }
+    val dailyRows = data.groupBy { it.dateKey }.toSortedMap().entries.toList()
     val done = data.count { it.status == "COMPLETED" }
     val total = data.size
     val percent = if (total == 0) 0 else done * 100 / total
@@ -222,8 +223,8 @@ private fun GrowthScreen(
         item {
             Text("Your growth", style = MaterialTheme.typography.headlineLarge)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("Week", "Month").forEachIndexed { i, v ->
-                    SegmentedButton(selected = period == v, onClick = { period = v }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(v) }
+                listOf("Day", "Week", "Month").forEachIndexed { i, v ->
+                    SegmentedButton(selected = period == v, onClick = { period = v }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(v) }
                 }
             }
         }
@@ -232,10 +233,21 @@ private fun GrowthScreen(
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("$percent%", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
                     Text("$done completed of $total sessions")
+                    Text("${data.count { it.status == "FAILED" }} failed · ${data.sumOf { it.actualMinutes }} timer minutes completed")
                     LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                     Text("${data.count { it.status == "FAILED" }} failed sessions")
                 }
             }
+        }
+        item { Text("Progress by date", style = MaterialTheme.typography.titleLarge) }
+        items(dailyRows, key = { it.key }) { entry ->
+            val rowDone = entry.value.count { it.status == "COMPLETED" }
+            val rowTotal = entry.value.size
+            Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(entry.key)
+                Text("$rowDone / $rowTotal completed · ${entry.value.count { it.status == "FAILED" }} failed")
+                LinearProgressIndicator(progress = { if (rowTotal == 0) 0f else rowDone.toFloat() / rowTotal }, modifier = Modifier.fillMaxWidth())
+            } }
         }
         item { Text("Habit breakdown", style = MaterialTheme.typography.titleLarge) }
         items(plans, key = { it.id }) { p ->
