@@ -47,4 +47,7 @@ interface SessionDao {
 
     @Query("SELECT * FROM habit_plans WHERE paused = 0")
     suspend fun activePlans(): List<HabitPlan>
+
+    @Query("SELECT * FROM habit_plans WHERE id = :id LIMIT 1")
+    suspend fun getPlan(id: Long): HabitPlan?
 }
