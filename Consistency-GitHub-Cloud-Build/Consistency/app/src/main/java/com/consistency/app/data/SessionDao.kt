@@ -53,4 +53,7 @@ interface SessionDao {
 
     @Query("SELECT * FROM habit_plans WHERE id = :id LIMIT 1")
     suspend fun getPlan(id: Long): HabitPlan?
+
+    @Query("SELECT * FROM habit_sessions WHERE status = 'IN_PROGRESS' AND dateKey = :date")
+    suspend fun inProgressForDay(date: String): List<HabitSession>
 }
