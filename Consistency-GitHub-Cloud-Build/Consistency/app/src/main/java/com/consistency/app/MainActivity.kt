@@ -276,7 +276,7 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onCreate: (String, String, Int
     var minutes by remember { mutableStateOf("15") }
     var count by remember { mutableIntStateOf(1) }
     var duration by remember { mutableStateOf("Everyday") }
-    var times by remember { mutableStateOf(listOf("09:00")) }
+    var times by remember { mutableStateOf(listOf("09:00 AM")) }
     val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -296,12 +296,12 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onCreate: (String, String, Int
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (count > 1) { count--; times = times.take(count) } }) { Icon(Icons.Default.Remove, null) }
                     Text("$count", style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = { if (count < 6) { count++; times = times + "09:00" } }) { Icon(Icons.Default.Add, null) }
+                    IconButton(onClick = { if (count < 6) { count++; times = times + "09:00 AM" } }) { Icon(Icons.Default.Add, null) }
                 }
-                Text("Reminder time for each session (24-hour HH:MM)")
+                Text("Reminder time for each session (12-hour AM/PM, e.g. 09:00 AM)")
                 times.forEachIndexed { i, value ->
                     OutlinedTextField(
-                        value = value, onValueChange = { v -> times = times.toMutableList().also { it[i] = v.take(5) } },
+                        value = value, onValueChange = { v -> times = times.toMutableList().also { it[i] = v.uppercase().take(8) } },
                         label = { Text("Session ${i + 1} time") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -332,13 +332,19 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onCreate: (String, String, Int
 }
 
 private fun parseTime(value: String): Int? {
-    val parts = value.split(":")
-    if (parts.size != 2) return null
-    val h = parts[0].toIntOrNull() ?: return null
-    val m = parts[1].toIntOrNull() ?: return null
-    return if (h in 0..23 && m in 0..59 && value.length == 5) h * 60 + m else null
+    val match = Regex("^(0?[1-9]|1[0-2]):([0-5][0-9])\\\\s*(AM|PM)$", RegexOption.IGNORE_CASE).matchEntire(value.trim()) ?: return null
+    val hour = match.groupValues[1].toIntOrNull() ?: return null
+    val minute = match.groupValues[2].toIntOrNull() ?: return null
+    val period = match.groupValues[3].uppercase()
+    val hour24 = (hour % 12) + if (period == "PM") 12 else 0
+    return hour24 * 60 + minute
 }
-private fun formatTime(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
+private fun formatTime(minute: Int): String {
+    val hour24 = (minute / 60).coerceIn(0, 23)
+    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+    val period = if (hour24 < 12) "AM" else "PM"
+    return "%02d:%02d %s".format(hour12, minute % 60, period)
+}
 
 @Composable
 private fun EmptyCard(title: String, message: String) {
