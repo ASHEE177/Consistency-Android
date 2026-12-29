@@ -332,7 +332,7 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onCreate: (String, String, Int
 }
 
 private fun parseTime(value: String): Int? {
-    val match = Regex("^(0?[1-9]|1[0-2]):([0-5][0-9])\\\\s*(AM|PM)$", RegexOption.IGNORE_CASE).matchEntire(value.trim()) ?: return null
+    val match = Regex("^(0?[1-9]|1[0-2]):([0-5][0-9])\\s*(AM|PM)$", RegexOption.IGNORE_CASE).matchEntire(value.trim()) ?: return null
     val hour = match.groupValues[1].toIntOrNull() ?: return null
     val minute = match.groupValues[2].toIntOrNull() ?: return null
     val period = match.groupValues[3].uppercase()
