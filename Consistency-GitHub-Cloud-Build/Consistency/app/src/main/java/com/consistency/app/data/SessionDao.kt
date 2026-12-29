@@ -33,6 +33,9 @@ interface SessionDao {
     @Query("SELECT * FROM habit_sessions WHERE dateKey = :date ORDER BY scheduledMinute")
     suspend fun sessionsForDay(date: String): List<HabitSession>
 
+    @Query("SELECT COUNT(*) FROM habit_sessions WHERE habitId = :habitId AND dateKey = :date")
+    suspend fun sessionCount(habitId: Long, date: String): Int
+
     @Query("SELECT * FROM habit_sessions WHERE dateKey BETWEEN :from AND :to ORDER BY dateKey, scheduledMinute")
     fun observeRange(from: String, to: String): Flow<List<HabitSession>>
 
