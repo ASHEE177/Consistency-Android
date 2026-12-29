@@ -63,7 +63,12 @@ class ConsistencyViewModel(application: Application) : AndroidViewModel(applicat
     fun start(session: HabitSession) {
         viewModelScope.launch { repository.updateSession(session.copy(status = "IN_PROGRESS", startedAt = System.currentTimeMillis())) }
     }
-    fun deletePlan(id: Long) { viewModelScope.launch { repository.deletePlan(id); refreshDay() } }
+    fun deletePlan(id: Long) { viewModelScope.launch {
+        val plan = plans.value.firstOrNull { it.id == id }
+        if (plan != null) repeat(plan.sessionsPerDay) { ReminderScheduler.cancel(app, id, it) }
+        repository.deletePlan(id)
+        refreshDay()
+    } }
     fun addHabit(name: String, category: String = "Personal") {
         if (name.isNotBlank()) viewModelScope.launch { legacyRepository.add(name, category) }
     }
