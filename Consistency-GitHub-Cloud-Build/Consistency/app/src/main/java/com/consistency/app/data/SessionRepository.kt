@@ -14,6 +14,16 @@ class SessionRepository(private val dao: SessionDao) {
 
     suspend fun refreshToday() {
         val today = LocalDate.now()
+        dao.failPastPending(today.toString())
+        val now = System.currentTimeMillis()
+        dao.inProgressForDay(today.toString()).forEach { session ->
+            val plan = dao.getPlan(session.habitId)
+            val started = session.startedAt
+            if (plan != null && started != null && plan.targetMinutes > 0 &&
+                now >= started + plan.targetMinutes * 60_000L) {
+                dao.updateSession(session.copy(status = "COMPLETED", completedAt = now, actualMinutes = plan.targetMinutes))
+            }
+        }
         val missing = mutableListOf<HabitSession>()
         dao.activePlans().forEach { plan ->
             val start = LocalDate.parse(plan.startDate)
@@ -35,7 +45,6 @@ class SessionRepository(private val dao: SessionDao) {
             }
         }
         if (missing.isNotEmpty()) dao.addSessions(missing)
-        dao.failPastPending(today.toString())
     }
 
     suspend fun updateSession(session: HabitSession) = dao.updateSession(session)
