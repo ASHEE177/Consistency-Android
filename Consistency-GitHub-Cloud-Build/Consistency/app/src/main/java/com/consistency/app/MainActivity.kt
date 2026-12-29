@@ -51,7 +51,7 @@ private fun ConsistencyApp(vm: ConsistencyViewModel = viewModel()) {
     val yesterday by vm.yesterday.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
     var addOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.refreshDay() }
+    LaunchedEffect(Unit) { while (true) { vm.refreshDay(); delay(60_000) } }
     Scaffold(
         floatingActionButton = {
             if (tab == 1) FloatingActionButton(onClick = { addOpen = true }) {
@@ -142,8 +142,8 @@ private fun SessionCard(session: HabitSession, habitName: String, vm: Consistenc
     var secondsLeft by remember(session.id, session.startedAt) { mutableIntStateOf(0) }
     val plan = vm.planFor(session.habitId)
     val duration = plan?.targetMinutes ?: 0
-    LaunchedEffect(session.startedAt, session.status) {
-        if (session.status == "IN_PROGRESS" && session.startedAt != null) {
+    LaunchedEffect(session.startedAt, session.status, duration) {
+        if (session.status == "IN_PROGRESS" && session.startedAt != null && duration > 0) {
             while (true) {
                 val left = duration * 60 - ((System.currentTimeMillis() - session.startedAt) / 1000).toInt()
                 secondsLeft = left.coerceAtLeast(0)
@@ -162,7 +162,9 @@ private fun SessionCard(session: HabitSession, habitName: String, vm: Consistenc
                 StatusPill(session.status)
             }
             when (session.status) {
-                "PENDING" -> if (plan?.type == "TIMER") {
+                "PENDING" -> if (plan == null) {
+                    CircularProgressIndicator()
+                } else if (plan.type == "TIMER") {
                     Button(onClick = { vm.start(session) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Timer, null); Spacer(Modifier.width(8.dp)); Text("Start ${duration}-minute timer") }
                 } else {
                     Button(onClick = { vm.complete(session) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Mark complete") }
@@ -170,7 +172,7 @@ private fun SessionCard(session: HabitSession, habitName: String, vm: Consistenc
                 "IN_PROGRESS" -> {
                     Text("${secondsLeft / 60}:${(secondsLeft % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.headlineMedium)
                     LinearProgressIndicator(progress = { if (duration == 0) 0f else 1f - secondsLeft / (duration * 60f) }, modifier = Modifier.fillMaxWidth())
-                    TextButton(onClick = { vm.complete(session, duration) }) { Text("Finish now") }
+                    TextButton(onClick = { vm.complete(session, (((System.currentTimeMillis() - (session.startedAt ?: System.currentTimeMillis())) / 60_000).toInt()).coerceAtLeast(1)) }) { Text("Finish now") }
                 }
                 else -> {}
             }
