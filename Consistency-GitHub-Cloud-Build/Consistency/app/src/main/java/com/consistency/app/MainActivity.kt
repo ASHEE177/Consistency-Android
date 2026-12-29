@@ -25,6 +25,7 @@ import com.consistency.app.data.HabitPlan
 import com.consistency.app.data.HabitSession
 import com.consistency.app.ui.ConsistencyViewModel
 import com.consistency.app.ui.theme.ConsistencyTheme
+import com.consistency.app.reminders.DailyMaintenanceWorker
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DailyMaintenanceWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -124,7 +126,7 @@ private fun HomeScreen(
                     if (yesterday.isEmpty()) Text("No session records for yesterday.")
                     else {
                         Text("$yesterdayPercent% completed")
-                        Text("$yesterdayDone completed  •  ${yesterday.size - yesterdayDone} failed  •  ${yesterday.size} total")
+                        Text("$yesterdayDone completed  •  ${yesterday.count { it.status == \"FAILED\" }} failed  •  ${yesterday.size} total")
                         yesterday.filter { it.status == "FAILED" }.forEach { s ->
                             Text("• ${names[s.habitId] ?: "Habit"} — ${formatTime(s.scheduledMinute)}", color = MaterialTheme.colorScheme.error)
                         }
