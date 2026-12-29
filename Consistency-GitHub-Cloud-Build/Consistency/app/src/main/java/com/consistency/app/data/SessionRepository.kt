@@ -1,6 +1,7 @@
 package com.consistency.app.data
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 
 class SessionRepository(private val dao: SessionDao) {
@@ -13,22 +14,28 @@ class SessionRepository(private val dao: SessionDao) {
 
     suspend fun refreshToday() {
         val today = LocalDate.now()
-        dao.failPastPending(today.toString())
-        val sessions = mutableListOf<HabitSession>()
+        val missing = mutableListOf<HabitSession>()
         dao.activePlans().forEach { plan ->
             val start = LocalDate.parse(plan.startDate)
-            val age = java.time.temporal.ChronoUnit.DAYS.between(start, today)
-            if (today >= start && (plan.durationDays == 0 || age < plan.durationDays)) {
+            if (today >= start) {
+                val finalDate = if (plan.durationDays == 0) today else minOf(today, start.plusDays(plan.durationDays.toLong() - 1))
+                var date = start
                 val times = plan.reminderMinutes.split(",").mapNotNull { it.toIntOrNull() }
-                repeat(plan.sessionsPerDay) { index ->
-                    sessions += HabitSession(
-                        habitId = plan.id, dateKey = today.toString(), sessionIndex = index,
-                        scheduledMinute = times.getOrElse(index) { 540 }
-                    )
+                while (date <= finalDate) {
+                    if (dao.sessionCount(plan.id, date.toString()) < plan.sessionsPerDay) {
+                        repeat(plan.sessionsPerDay) { index ->
+                            missing += HabitSession(
+                                habitId = plan.id, dateKey = date.toString(), sessionIndex = index,
+                                scheduledMinute = times.getOrElse(index) { 540 }
+                            )
+                        }
+                    }
+                    date = date.plusDays(1)
                 }
             }
         }
-        if (sessions.isNotEmpty()) dao.addSessions(sessions)
+        if (missing.isNotEmpty()) dao.addSessions(missing)
+        dao.failPastPending(today.toString())
     }
 
     suspend fun updateSession(session: HabitSession) = dao.updateSession(session)
