@@ -126,7 +126,7 @@ private fun HomeScreen(
                     if (yesterday.isEmpty()) Text("No session records for yesterday.")
                     else {
                         Text("$yesterdayPercent% completed")
-                        Text("$yesterdayDone completed  •  ${yesterday.count { it.status == \"FAILED\" }} failed  •  ${yesterday.size} total")
+                        Text("$yesterdayDone completed  •  ${yesterday.count { it.status == "FAILED" }} failed  •  ${yesterday.size} total")
                         yesterday.filter { it.status == "FAILED" }.forEach { s ->
                             Text("• ${names[s.habitId] ?: "Habit"} — ${formatTime(s.scheduledMinute)}", color = MaterialTheme.colorScheme.error)
                         }
