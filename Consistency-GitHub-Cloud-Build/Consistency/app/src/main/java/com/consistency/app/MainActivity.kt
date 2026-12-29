@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,37 +23,27 @@ import com.consistency.app.ui.theme.ConsistencyTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ConsistencyViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            ConsistencyTheme {
-                ConsistencyApp(viewModel)
-            }
-        }
+        setContent { ConsistencyTheme { ConsistencyApp(viewModel) } }
     }
 }
 
-private data class Tab(val label: String, val icon: ImageVector)
+private data class AppTab(val title: String, val icon: ImageVector)
 
 @Composable
 private fun ConsistencyApp(viewModel: ConsistencyViewModel) {
     val habits by viewModel.habits.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddDialog by remember { mutableStateOf(false) }
-
     val tabs = listOf(
-        Tab("Home", Icons.Default.Home),
-        Tab("Habits", Icons.Default.CheckCircle),
-        Tab("Planner", Icons.Default.CalendarToday),
-        Tab("Goals", Icons.Default.Flag),
-        Tab("Growth", Icons.Default.Insights)
+        AppTab("Home", Icons.Default.Home),
+        AppTab("Habits", Icons.Default.CheckCircle),
+        AppTab("Growth", Icons.Default.Insights)
     )
-
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            if (selectedTab == 1 || selectedTab == 0) {
+            if (selectedTab == 1) {
                 FloatingActionButton(onClick = { showAddDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Add habit")
                 }
@@ -66,26 +55,19 @@ private fun ConsistencyApp(viewModel: ConsistencyViewModel) {
                     NavigationBarItem(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
+                        icon = { Icon(tab.icon, contentDescription = tab.title) },
+                        label = { Text(tab.title) }
                     )
                 }
             }
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> HomeScreen(habits, Modifier.padding(padding), onToggle = viewModel::toggleHabit)
-            1 -> HabitsScreen(
-                habits, Modifier.padding(padding),
-                onToggle = viewModel::toggleHabit,
-                onDelete = viewModel::deleteHabit
-            )
-            2 -> PlaceholderScreen("Planner", "Plan your day, organize tasks and focus sessions.", Icons.Default.CalendarToday, Modifier.padding(padding))
-            3 -> PlaceholderScreen("Goals", "Break bigger ambitions into small milestones.", Icons.Default.Flag, Modifier.padding(padding))
-            else -> PlaceholderScreen("Your growth", "Your weekly and monthly progress will live here.", Icons.Default.Insights, Modifier.padding(padding))
+            0 -> HomeScreen(habits, Modifier.padding(padding), viewModel::toggleHabit)
+            1 -> HabitsScreen(habits, Modifier.padding(padding), viewModel::toggleHabit, viewModel::deleteHabit)
+            else -> GrowthScreen(habits, Modifier.padding(padding))
         }
     }
-
     if (showAddDialog) {
         AddHabitDialog(
             onDismiss = { showAddDialog = false },
@@ -99,9 +81,9 @@ private fun ConsistencyApp(viewModel: ConsistencyViewModel) {
 
 @Composable
 private fun HomeScreen(habits: List<Habit>, modifier: Modifier, onToggle: (Habit) -> Unit) {
-    val completed = habits.count { it.completedToday }
-    val percent = if (habits.isEmpty()) 0 else completed * 100 / habits.size
-
+    val done = habits.count { it.completedToday }
+    val total = habits.size
+    val percent = if (total == 0) 0 else done * 100 / total
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -114,7 +96,7 @@ private fun HomeScreen(habits: List<Habit>, modifier: Modifier, onToggle: (Habit
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                Column(Modifier.padding(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("TODAY'S PROGRESS", color = MaterialTheme.colorScheme.onPrimary)
                     Text("$percent%", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onPrimary)
                     LinearProgressIndicator(
@@ -123,28 +105,20 @@ private fun HomeScreen(habits: List<Habit>, modifier: Modifier, onToggle: (Habit
                         color = MaterialTheme.colorScheme.tertiary,
                         trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = .25f)
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text("$completed of ${habits.size} habits completed", color = MaterialTheme.colorScheme.onPrimary)
+                    Text("$done completed  •  ${total - done} pending", color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
         item { Text("Today's habits", style = MaterialTheme.typography.titleLarge) }
-        if (habits.isEmpty()) {
-            item { EmptyState("No habits yet", "Tap + to add your first small commitment.") }
-        } else {
-            items(habits.take(5), key = { it.id }) { habit ->
-                HabitRow(habit, onToggle)
-            }
-        }
+        if (habits.isEmpty()) item { EmptyState("No habits yet", "Open Habits and tap + to create your first habit.") }
+        else items(habits, key = { it.id }) { HabitRow(it, onToggle) }
     }
 }
 
 @Composable
 private fun HabitsScreen(
-    habits: List<Habit>,
-    modifier: Modifier,
-    onToggle: (Habit) -> Unit,
-    onDelete: (Long) -> Unit
+    habits: List<Habit>, modifier: Modifier,
+    onToggle: (Habit) -> Unit, onDelete: (Long) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -155,11 +129,43 @@ private fun HabitsScreen(
             Text("Your habits", style = MaterialTheme.typography.headlineLarge)
             Text("Build a rhythm, one day at a time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (habits.isEmpty()) {
-            item { EmptyState("Start with one habit", "Choose something small enough to repeat.") }
-        } else {
-            items(habits, key = { it.id }) { habit ->
-                HabitRow(habit, onToggle, onDelete)
+        if (habits.isEmpty()) item { EmptyState("Start with one habit", "Tap + to create a habit.") }
+        else items(habits, key = { it.id }) { habit ->
+            HabitRow(habit, onToggle, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun GrowthScreen(habits: List<Habit>, modifier: Modifier) {
+    val completed = habits.count { it.completedToday }
+    val total = habits.size
+    val percent = if (total == 0) 0 else completed * 100 / total
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Your growth", style = MaterialTheme.typography.headlineLarge)
+            Text("A snapshot of your habits today.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Today's completion", style = MaterialTheme.typography.titleMedium)
+                    Text("$percent%", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text("$completed of $total habits completed")
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Keep building your record", style = MaterialTheme.typography.titleMedium)
+                    Text("Detailed daily, weekly and monthly history will appear here as session tracking is added.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -177,10 +183,8 @@ private fun HabitRow(habit: Habit, onToggle: (Habit) -> Unit, onDelete: ((Long) 
                 Text(habit.name, style = MaterialTheme.typography.titleMedium)
                 Text(habit.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (onDelete != null) {
-                IconButton(onClick = { onDelete(habit.id) }) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete habit")
-                }
+            if (onDelete != null) IconButton(onClick = { onDelete(habit.id) }) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete habit")
             }
         }
     }
@@ -195,18 +199,11 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Uni
         title = { Text("Create a habit") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it },
-                    label = { Text("Habit name") }, singleLine = true
-                )
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Habit name") }, singleLine = true)
                 Text("Category", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Personal", "Health", "Learning").forEach { item ->
-                        FilterChip(
-                            selected = category == item,
-                            onClick = { category = item },
-                            label = { Text(item) }
-                        )
+                        FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) })
                     }
                 }
             }
@@ -216,18 +213,6 @@ private fun AddHabitDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Uni
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, description: String, icon: ImageVector, modifier: Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            AssistChip(onClick = {}, label = { Text("Coming in the next build") })
-        }
-    }
 }
 
 @Composable
