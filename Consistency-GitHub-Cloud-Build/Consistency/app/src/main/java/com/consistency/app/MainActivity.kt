@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.consistency.app.data.Habit
 import com.consistency.app.ui.ConsistencyViewModel
 import com.consistency.app.ui.theme.ConsistencyTheme
@@ -33,7 +32,7 @@ private data class AppTab(val title: String, val icon: ImageVector)
 
 @Composable
 private fun ConsistencyApp(viewModel: ConsistencyViewModel) {
-    val habits by viewModel.habits.collectAsStateWithLifecycle()
+    val habits by viewModel.habits.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddDialog by remember { mutableStateOf(false) }
     val tabs = listOf(
