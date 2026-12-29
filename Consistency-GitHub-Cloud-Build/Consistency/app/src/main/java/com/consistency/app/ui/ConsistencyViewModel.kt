@@ -34,11 +34,12 @@ class ConsistencyViewModel(application: Application) : AndroidViewModel(applicat
     val month = currentDate.flatMapLatest { repository.range(it.withDayOfMonth(1).toString(), it.toString()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    init { refreshDay() }
+    init { viewModelScope.launch { repository.refreshToday() } }
     fun refreshDay() {
-        viewModelScope.launch {
-            currentDate.value = LocalDate.now()
-            repository.refreshToday()
+        val date = LocalDate.now()
+        if (currentDate.value != date) {
+            currentDate.value = date
+            viewModelScope.launch { repository.refreshToday() }
         }
     }
     fun planFor(id: Long): HabitPlan? = plans.value.firstOrNull { it.id == id }
